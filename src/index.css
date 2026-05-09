@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+body {
+  margin: 0;
+  font-family: Inter, sans-serif;
+  background-color: #0f172a;
+}
+
+@keyframes mic-aura {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes mic-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.mic-listen-aura {
+  animation: mic-aura 2.2s ease-in-out infinite;
+}
+
+.mic-listen-ring {
+  animation: mic-ring 1.8s ease-out infinite;
+}
+
+@keyframes task-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes task-card-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.task-card-animate {
+  animation: task-card-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.task-card-accent-line {
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.15),
+    rgba(59, 130, 246, 0.35),
+    rgba(139, 92, 246, 0.15)
+  );
+  background-size: 200% 100%;
+  animation: task-card-shimmer 4s ease-in-out infinite;
+}
