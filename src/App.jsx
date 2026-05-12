@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { HabitTracker } from './HabitTracker'
 import { PomodoroTimer } from './PomodoroTimer'
+import { Target } from 'lucide-react'
 
 const navItems = [
   'Dashboard',
@@ -10,7 +11,12 @@ const navItems = [
   'Settings',
 ]
 
-const navSectionIds = ['section-dashboard', 'section-focus', 'section-reflection', 'section-habits', 'section-settings']
+const navSectionIds = [
+  'section-dashboard', 
+  'section-focus',
+  'section-reflection', 
+  'section-habits', 
+  'section-settings']
 
 function getSpeechRecognition() {
   if (typeof window === 'undefined') return null
@@ -201,6 +207,9 @@ function App() {
   const recognitionRef = useRef(null)
   const brainDumpRef = useRef(null)
   const organizeTimerRef = useRef(null)
+  const [deepFocusSeconds, setDeepFocusSeconds] = useState(45 * 60)
+  const [deepFocusRunning, setDeepFocusRunning] = useState(false)
+  const [ambientPlaying, setAmbientPlaying] = useState(false)
 
   useEffect(() => {
     if (!speechSupported) return
@@ -252,10 +261,10 @@ function App() {
             return prev + spacer + current
           })
         }
+        
         return ''
       })
     }
-
     recognitionRef.current = recognition
 
     return () => {
@@ -270,6 +279,26 @@ function App() {
       recognitionRef.current = null
     }
   }, [speechSupported])
+  useEffect(() => {
+  let timer
+
+  if (deepFocusRunning && deepFocusSeconds > 0) {
+    timer = setInterval(() => {
+      setDeepFocusSeconds((prev) => prev - 1)
+    }, 1000)
+  }
+
+  return () => clearInterval(timer)
+}, [deepFocusRunning, deepFocusSeconds])
+
+const formatDeepFocusTime = (secs) => {
+  const mins = Math.floor(secs / 60)
+  const remainingSecs = secs % 60
+
+  return `${String(mins).padStart(2, '0')}:${String(
+    remainingSecs,
+  ).padStart(2, '0')}`
+}
 
   const stopListening = useCallback(() => {
     const rec = recognitionRef.current
@@ -428,315 +457,311 @@ function App() {
             </div>
           </header>
 
-          <section className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset] lg:col-span-2">
-              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-violet-200">Voice Brain Dump</p>
-                  <p className="mt-1 max-w-xl text-sm text-slate-400">
-                    Speak freely—your transcript streams here. Tap the mic to start or stop listening.
-                  </p>
-                </div>
-                <div
-                  className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
-                    isListening
-                      ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_0_20px_rgba(52,211,153,0.25)]'
-                      : 'border-white/10 bg-white/5 text-slate-400'
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 rounded-full ${isListening ? 'animate-pulse bg-emerald-400' : 'bg-slate-500'}`}
-                  />
-                  {isListening ? 'Listening' : 'Ready'}
-                </div>
-              </div>
+          <section className="grid gap-4 lg:grid-cols-2">
 
-              <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4 backdrop-blur-sm">
-                <textarea
-                  ref={brainDumpRef}
-                  value={isListening ? brainDump + (interimTranscript ? (brainDump && !/\s$/.test(brainDump) ? ' ' : '') + interimTranscript : '') : brainDump}
-                  onChange={(e) => !isListening && setBrainDump(e.target.value)}
-                  readOnly={isListening}
-                  rows={5}
-                  className="min-h-[140px] w-full resize-y rounded-xl border border-white/5 bg-slate-900/50 p-4 text-sm leading-relaxed text-slate-100 outline-none ring-0 placeholder:text-slate-500 focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/20 read-only:cursor-default read-only:focus:border-white/5 read-only:focus:ring-0"
-                  placeholder="Your brain dump appears here—dictate with the mic or type when not recording…"
-                />
+  {/* LEFT — VOICE BRAIN DUMP */}
+  <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset]">
 
-                {!speechSupported && (
-                  <p className="mt-3 text-xs text-amber-200/90">
-                    Speech recognition is not available in this browser. Try Chrome or Edge, or type below.
-                  </p>
-                )}
-                {speechError && (
-                  <p className="mt-3 text-xs text-rose-300">{speechError}</p>
-                )}
+    <div className="mb-4 flex items-center justify-between">
+      <div>
+        <p className="text-sm font-semibold uppercase tracking-wide text-violet-300">
+          🎤 Voice Brain Dump
+        </p>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <div className="relative flex items-center justify-center">
-                    {isListening && (
-                      <>
-                        <span
-                          className="mic-listen-ring pointer-events-none absolute h-16 w-16 rounded-2xl border-2 border-violet-400/60"
-                          aria-hidden
-                        />
-                        <span
-                          className="mic-listen-aura pointer-events-none absolute h-[4.5rem] w-[4.5rem] rounded-2xl bg-gradient-to-br from-violet-500/35 to-blue-500/35 blur-lg"
-                          aria-hidden
-                        />
-                        <span
-                          className="mic-listen-ring pointer-events-none absolute h-16 w-16 rounded-2xl border border-blue-400/40"
-                          style={{ animationDelay: '0.65s' }}
-                          aria-hidden
-                        />
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={toggleListening}
-                      disabled={!speechSupported}
-                      aria-pressed={isListening}
-                      aria-label={isListening ? 'Stop listening' : 'Start voice input'}
-                      className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-all duration-300 ${
-                        isListening
-                          ? 'scale-105 bg-gradient-to-br from-violet-500 to-blue-600 text-white shadow-[0_0_32px_rgba(139,92,246,0.55),0_0_48px_rgba(59,130,246,0.35)]'
-                          : 'bg-gradient-to-br from-violet-600/90 to-blue-600/90 text-white shadow-lg shadow-violet-500/25 hover:scale-[1.03] hover:shadow-violet-500/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100'
-                      }`}
-                    >
-                      {isListening ? (
-                        <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
-                          <rect x="6" y="6" width="12" height="12" rx="2" />
-                        </svg>
-                      ) : (
-                        <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
-                          <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
-                          <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
+        <p className="mt-2 text-sm text-slate-300">
+          Speak freely—your transcript streams here.
+          <br />
+          Tap the mic to start or stop listening.
+        </p>
+      </div>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="text-sm font-medium text-slate-200">
-                      {isListening ? 'Listening… speak naturally' : 'Microphone'}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {isListening
-                        ? 'Tap again to stop and save the last words to your dump.'
-                        : 'Uses your browser’s built-in speech engine (on-device where supported).'}
-                    </p>
-                  </div>
+      <div
+        className={`rounded-full border px-3 py-1 text-xs ${
+          isListening
+            ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+            : 'border-white/10 bg-white/5 text-slate-400'
+        }`}
+      >
+        {isListening ? 'Listening' : 'Ready'}
+      </div>
+    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => brainDumpRef.current?.focus()}
-                    className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-violet-400/30 hover:bg-white/10"
-                  >
-                    Use keyboard
-                  </button>
+    <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4">
+      <textarea
+        ref={brainDumpRef}
+        value={
+          isListening
+            ? brainDump +
+              (interimTranscript
+                ? (brainDump && !/\s$/.test(brainDump) ? ' ' : '') +
+                  interimTranscript
+                : '')
+            : brainDump
+        }
+        onChange={(e) => !isListening && setBrainDump(e.target.value)}
+        readOnly={isListening}
+        rows={6}
+        className="min-h-[170px] w-full resize-none rounded-xl border border-white/5 bg-slate-900/50 p-4 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+        placeholder="Your brain dump appears here—dictate with the mic or type when not recording..."
+      />
 
-                  <button
-                    type="button"
-                    onClick={runOrganizeTasks}
-                    disabled={isOrganizing}
-                    className="rounded-2xl bg-gradient-to-r from-violet-500 to-blue-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/25 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-80"
-                  >
-                    {isOrganizing ? 'Organizing…' : 'Organize Tasks'}
-                  </button>
-                </div>
-                {organizeHint && (
-                  <p className="mt-3 text-xs text-amber-200/90">{organizeHint}</p>
-                )}
-              </div>
-            </div>
+      <p className="mt-3 text-xs text-slate-500">
+        {brainDump.length} characters
+      </p>
+    </div>
 
-            <div className="flex flex-col gap-4">
-              <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5">
-                <p className="text-sm text-blue-200">Reminder Cards</p>
-                <p className="mt-1 text-xs text-slate-500">Pulled from your latest organize pass—nudges matched to each microtask.</p>
-                <div className="mt-3 space-y-3 text-sm">
-                  {reminderCards.length === 0 ? (
-                    <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3 text-slate-500">
-                      Organize your brain dump to generate reminder cards tailored to what you said.
-                    </div>
-                  ) : (
-                    reminderCards.map((line, idx) => (
-                      <div key={`${idx}-${line.slice(0, 24)}`} className="rounded-2xl bg-white/5 p-3 text-slate-200 leading-relaxed">
-                        {line}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-              <PomodoroTimer />
-            </div>
-          </section>
+    <div className="mt-5 flex items-center gap-4">
 
-          {productivityCards.length > 0 && (
-            <section className="mt-4">
-              <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium text-violet-200">AI productivity cards</p>
-                  <p className="text-xs text-slate-500">
-                    ADHD-friendly breakdown from your transcript—priority, effort, focus, reminders, and a lift when you
-                    need it.
-                  </p>
-                </div>
-                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-400">
-                  {productivityCards.length} {productivityCards.length === 1 ? 'card' : 'cards'}
-                </span>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {productivityCards.map((card, i) => (
-                  <article
-                    key={card.id}
-                    className="task-card-animate group relative overflow-hidden rounded-3xl border border-white/10 bg-slate-900/80 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset] transition duration-300 hover:border-violet-400/35"
-                    style={{ animationDelay: `${i * 70}ms` }}
-                  >
-                    <div
-                      className="task-card-accent-line absolute inset-x-0 top-0 h-0.5 opacity-90"
-                      aria-hidden
-                    />
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="min-w-0 flex-1 text-base font-semibold leading-snug text-slate-50">{card.title}</h3>
-                      <span
-                        className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-medium ${
-                          card.priority === 'High'
-                            ? 'bg-rose-500/20 text-rose-200'
-                            : card.priority === 'Medium'
-                              ? 'bg-amber-500/20 text-amber-200'
-                              : 'bg-emerald-500/20 text-emerald-200'
-                        }`}
-                      >
-                        {card.priority} priority
-                      </span>
-                    </div>
-                    <div className="mt-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/90">Micro-action</p>
-                      <p className="mt-1 text-sm font-medium text-emerald-50 leading-snug">
-                        {card.microtask === card.title
-                          ? `${card.microtask} — one tiny opening move, then pause.`
-                          : card.microtask}
-                      </p>
-                    </div>
-                    <p className="mt-2 text-xs uppercase tracking-wider text-slate-500">Estimated effort</p>
-                    <p className="mt-1 inline-flex rounded-xl border border-blue-400/25 bg-blue-500/10 px-3 py-1 text-sm font-medium text-blue-100">
-                      {card.effort}
-                    </p>
-                    <div className="mt-4 space-y-3 text-sm">
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/90">Focus</p>
-                        <p className="mt-1 text-slate-300 leading-relaxed">{card.focus}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-sky-300/90">Reminder</p>
-                        <p className="mt-1 text-slate-300 leading-relaxed">{card.reminder}</p>
-                      </div>
-                      <div className="rounded-2xl border border-violet-400/20 bg-violet-500/10 px-3 py-3">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-violet-200/90">You&apos;ve got this</p>
-                        <p className="mt-1 text-slate-100 leading-relaxed">{card.motivation}</p>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
+      {/* MIC BUTTON */}
+      <button
+        type="button"
+        onClick={toggleListening}
+        disabled={!speechSupported}
+        className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ${
+          isListening
+            ? 'bg-gradient-to-br from-violet-500 to-blue-600'
+            : 'bg-gradient-to-br from-violet-600 to-blue-600'
+        }`}
+      >
+        <svg
+          className="h-6 w-6 text-white"
+          fill="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+          <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+        </svg>
+      </button>
 
-          <section className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
-              <p className="text-xs uppercase tracking-wider text-slate-400">Deep Focus Time</p>
-              <p className="mt-2 text-2xl font-semibold">3h 45m</p>
-            </div>
-            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
-              <p className="text-xs uppercase tracking-wider text-slate-400">Tasks Completed</p>
-              <p className="mt-2 text-2xl font-semibold">12</p>
-            </div>
-            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
-              <p className="text-xs uppercase tracking-wider text-slate-400">Distraction Blocks</p>
-              <p className="mt-2 text-2xl font-semibold">9</p>
-            </div>
-            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
-              <p className="text-xs uppercase tracking-wider text-slate-400">Weekly Consistency</p>
-              <p className="mt-2 text-2xl font-semibold">92%</p>
-            </div>
-          </section>
+      {/* TEXT */}
+      <div className="flex-1">
+        <p className="text-sm font-medium text-white">
+          Microphone
+        </p>
 
-          <section className="mt-4 grid gap-4 xl:grid-cols-[1.2fr_1fr]">
-            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5">
-              <p className="text-sm text-slate-300">Recent Tasks</p>
-              <p className="mt-1 text-xs text-slate-500">Microtasks from your last organize—bite-sized openings, not the whole project.</p>
-              <div className="mt-3 space-y-3">
-                {recentTasks.length === 0 ? (
-                  <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-4 text-sm text-slate-500">
-                    Nothing here yet. Add a brain dump and tap <span className="text-slate-300">Organize Tasks</span> to
-                    fill this list.
-                  </div>
-                ) : (
-                  recentTasks.map((task) => (
-                    <div
-                      key={task.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/5 p-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium leading-snug">{task.title}</p>
-                        {task.subtitle && (
-                          <p className="mt-0.5 text-xs text-slate-500 line-clamp-2">{task.subtitle}</p>
-                        )}
-                        <p className="mt-1 text-xs text-slate-400">{task.due}</p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-xl px-3 py-1 text-xs ${
-                          task.priority === 'High'
-                            ? 'bg-rose-500/20 text-rose-200'
-                            : task.priority === 'Medium'
-                              ? 'bg-amber-500/20 text-amber-200'
-                              : 'bg-emerald-500/20 text-emerald-200'
-                        }`}
-                      >
-                        {task.priority}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+        <p className="mt-1 text-xs text-slate-400">
+          Uses your browser’s built-in speech engine
+          (on-device where supported).
+        </p>
+      </div>
 
-            <div className="space-y-4">
-              <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5">
-                <p className="text-sm text-slate-300">AI Suggestions</p>
-                <p className="mt-1 text-xs text-slate-500">Focus ideas derived from the tasks you just organized.</p>
-                <div className="mt-3 space-y-3 text-sm text-slate-200">
-                  {aiSuggestions.length === 0 ? (
-                    <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3 text-slate-500">
-                      Organize tasks to see focus suggestions tuned to your transcript.
-                    </div>
-                  ) : (
-                    aiSuggestions.map((line, idx) => (
-                      <div key={`${idx}-${line.slice(0, 20)}`} className="rounded-2xl bg-white/5 p-3 leading-relaxed">
-                        {line}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+      {/* KEYBOARD BUTTON */}
+      <button
+        type="button"
+        onClick={() => brainDumpRef.current?.focus()}
+        className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white"
+      >
+        Use keyboard
+      </button>
+    </div>
 
-              <div
-                id="section-focus"
-                className="scroll-mt-6 rounded-3xl border border-white/10 bg-slate-900/65 p-5"
-              >
-                <p className="text-sm text-slate-300">Focus Mode</p>
-                <p className="mt-2 text-sm text-slate-400">
-                  Start a 45-minute distraction-free session with calming ambient sounds.
-                </p>
-                <button
-                  type="button"
-                  className="mt-4 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-blue-500 py-2 text-sm font-medium"
-                >
-                  Enter Focus Mode
-                </button>
-              </div>
-            </div>
-          </section>
+    {/* ORGANIZE BUTTON */}
+    <button
+      type="button"
+      onClick={runOrganizeTasks}
+      disabled={isOrganizing}
+      className="mt-5 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-blue-500 py-4 text-base font-semibold text-white"
+    >
+      {isOrganizing
+        ? 'Building your action plan...'
+        : 'Organize Tasks'}
+    </button>
+
+  </div>
+
+  {/* RIGHT — AI ORGANIZED ACTIVITY */}
+  <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5">
+
+    <div className="mb-6">
+      <p className="text-sm font-semibold uppercase tracking-wide text-violet-300">
+        ✨ AI Organized Activity
+      </p>
+
+      <p className="mt-2 text-sm text-slate-400">
+        Pulled from your latest organize pass.
+      </p>
+    </div>
+
+    <div className="space-y-4">
+
+      {/* MICROTASKS */}
+      <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/15 text-2xl">
+            📋
+          </div>
+
+          <div>
+            <p className="font-semibold text-white">
+              Microtasks
+            </p>
+
+            <p className="mt-1 text-sm text-slate-400">
+              Bite-sized next steps extracted from your brain dump.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-full bg-violet-500/20 px-3 py-1 text-sm text-violet-200">
+          {productivityCards.length} items
+        </div>
+      </div>
+
+      {/* REMINDERS */}
+      <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/15 text-2xl">
+            🔔
+          </div>
+
+          <div>
+            <p className="font-semibold text-white">
+              Reminder Cards
+            </p>
+
+            <p className="mt-1 text-sm text-slate-400">
+              Personalized nudges matched to each microtask.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-full bg-violet-500/20 px-3 py-1 text-sm text-violet-200">
+          {reminderCards.length} cards
+        </div>
+      </div>
+
+      {/* AI SUGGESTIONS */}
+      <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-yellow-500/15 text-2xl">
+            💡
+          </div>
+
+          <div>
+            <p className="font-semibold  text-white">
+              AI Suggestions
+            </p>
+
+            <p className="mt-1 text-sm text-slate-400">
+              Focus ideas derived from the tasks you organized.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-full bg-violet-500/20 px-3 py-1 text-sm text-violet-200">
+          {aiSuggestions.length} ideas
+        </div>
+      </div>
+
+      {/* RECENT TASKS */}
+      <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-2xl">
+            🗂️
+          </div>
+
+          <div>
+            <p className="font-semibold text-white">
+              Recent Tasks
+            </p>
+
+            <p className="mt-1 text-sm text-slate-400">
+              Your latest microtasks with priority and due times.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-full bg-violet-500/20 px-3 py-1 text-sm text-violet-200">
+          {recentTasks.length} tasks
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+          <section
+  id="section-focus"
+  className="mt-4 space-y-4 scroll-mt-6"
+>
+
+  {/* ROW 1 */}
+ <div className="grid items-stretch gap-4 xl:grid-cols-2">
+
+    {/* LEFT */}
+    <div className="space-y-4">
+
+      <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-slate-900/65 p-5">
+      <PomodoroTimer />
+      </div>
+
+    </div>
+
+    {/* RIGHT */}
+    <div className="space-y-4">
+
+    <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-slate-900/65 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset]">
+
+  <div className="flex items-center gap-2">
+    <Target className="h-5 w-5 text-cyan-400" />
+
+    <p className="text-sm font-semibold uppercase tracking-wide text-violet-300">
+      Deep Focus Mode
+    </p>
+  </div>
+<div className="mt-3 flex min-h-[400px] flex-col rounded-2xl bg-slate-800/60 p-3">
+          <h3 className="text-lg font-semibold text-white">
+            Current Focus Task
+          </h3>
+
+          <p className="mt-2 text-slate-300">
+            Complete your highest priority task without distractions.
+          </p>
+
+          <div className="mt-4 rounded-xl bg-slate-900/80 p-4">
+            <p className="text-sm text-slate-400">Active Task</p>
+
+            <input
+              type="text"
+              placeholder="Enter your main focus task..."
+              className="mt-2 w-full rounded-xl bg-slate-800 p-3 text-white outline-none"
+            />
+          </div>
+
+          <div className="mt-4 flex gap-3">
+           <button
+  type="button"
+  onClick={() => setDeepFocusRunning((prev) => !prev)}
+  className="flex-1 rounded-2xl bg-gradient-to-r from-violet-500 to-blue-500 py-2 text-sm font-medium"
+>
+  {deepFocusRunning
+    ? `Pause • ${formatDeepFocusTime(deepFocusSeconds)}`
+    : `Start • ${formatDeepFocusTime(deepFocusSeconds)}`}
+</button>
+
+            <button
+  type="button"
+  onClick={() => setAmbientPlaying((prev) => !prev)}
+  className="rounded-2xl border border-white/10 px-4 py-2 text-sm text-slate-300"
+>
+  {ambientPlaying ? 'Sound On' : 'Ambient Sound'}
+</button>
+          </div>
+        </div>
+      </div>
+
+     
+    </div>
+
+  </div>
+
+</section>
+<section className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4"> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Deep Focus Time</p> <p className="mt-2 text-2xl font-semibold">3h 45m</p> </div> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Tasks Completed</p> <p className="mt-2 text-2xl font-semibold">12</p> </div> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Distraction Blocks</p> <p className="mt-2 text-2xl font-semibold">9</p> </div> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Weekly Consistency</p> <p className="mt-2 text-2xl font-semibold">92%</p> </div> </section>
 
           <section className="mt-4 grid gap-4 lg:grid-cols-2">
             <div
@@ -762,11 +787,18 @@ function App() {
               Habits are saved in your browser (local storage) on this device only. Clearing site data will reset them.
             </p>
           </section>
+          {ambientPlaying && (
+  <iframe
+    width="0"
+    height="0"
+    src="https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1"
+    title="Ambient Sound"
+    allow="autoplay"
+  />
+)}
         </main>
+        </div>
       </div>
-    </div>
-  )
+  );
 }
-
 export default App
-

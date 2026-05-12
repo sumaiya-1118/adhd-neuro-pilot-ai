@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
+import { Timer, Brain, Mic, Bell, NotebookPen } from 'lucide-react'
 
 const WORK_SEC = 25 * 60
 const SHORT_BREAK_SEC = 5 * 60
@@ -105,10 +106,13 @@ export function PomodoroTimer() {
         : 'bg-amber-500/20 text-amber-200 border-amber-400/30'
 
   return (
+    
     <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset]">
+      <p className="text-sm font-semibold uppercase tracking-wide text-violet-300">
+         🍅POMODORO
+      </p>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-sm font-medium text-emerald-200/90">Pomodoro</p>
           <p className="mt-1 text-xs text-slate-500">25 / 5 / 15 — long break every 4 focus rounds</p>
         </div>
         <span className={`rounded-xl border px-2.5 py-1 text-xs font-medium ${phaseBadgeClass}`}>{phaseLabel}</span>
