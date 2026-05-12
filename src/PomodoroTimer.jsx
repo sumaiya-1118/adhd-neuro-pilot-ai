@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Timer, Brain, Mic, Bell, NotebookPen } from 'lucide-react'
 
-const WORK_SEC = 25 * 60
+export const POMODORO_WORK_SEC = 25 * 60
 const SHORT_BREAK_SEC = 5 * 60
 const LONG_BREAK_SEC = 15 * 60
+
+const WORK_SEC = POMODORO_WORK_SEC
 
 function formatMmSs(totalSeconds) {
   const m = Math.floor(totalSeconds / 60)
@@ -11,11 +13,15 @@ function formatMmSs(totalSeconds) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-export function PomodoroTimer() {
+export function PomodoroTimer({ onCompletedWorkSessionsChange }) {
   const [phase, setPhase] = useState('work')
   const [secondsLeft, setSecondsLeft] = useState(WORK_SEC)
   const [isRunning, setIsRunning] = useState(false)
   const [completedWorkSessions, setCompletedWorkSessions] = useState(0)
+
+  useEffect(() => {
+    onCompletedWorkSessionsChange?.(completedWorkSessions)
+  }, [completedWorkSessions, onCompletedWorkSessionsChange])
 
   const durationForPhase = useCallback((p) => {
     if (p === 'work') return WORK_SEC

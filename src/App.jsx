@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { HabitTracker } from './HabitTracker'
-import { PomodoroTimer } from './PomodoroTimer'
+import { PomodoroTimer, POMODORO_WORK_SEC } from './PomodoroTimer'
 import { Target } from 'lucide-react'
 
 const navItems = [
@@ -188,9 +188,30 @@ function uniqueStrings(list, max) {
   return out
 }
 
+function formatFocusDuration(totalSeconds) {
+  const s = Math.max(0, Math.floor(totalSeconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  if (h > 0) return `${h}h ${m}m`
+  return `${m}m`
+}
+
+function computeProductivityScore({ focusMinutes, tasksCount, distractionSessions, weeklyPct }) {
+  const normFocus = Math.min(100, (focusMinutes / 180) * 100)
+  const normTasks = Math.min(100, (tasksCount / 15) * 100)
+  const normBlocks = Math.min(100, (distractionSessions / 12) * 100)
+  const w = Math.min(100, Math.max(0, weeklyPct))
+  return Math.round((normFocus + normTasks + normBlocks + w) / 4)
+}
+
 function App() {
   const [activeNav, setActiveNav] = useState(0)
-  const [habitStreakSummary, setHabitStreakSummary] = useState({ maxStreak: 0, completedToday: 0, total: 0 })
+  const [habitStreakSummary, setHabitStreakSummary] = useState({
+    maxStreak: 0,
+    completedToday: 0,
+    total: 0,
+    weeklyConsistencyPercent: 0,
+  })
   const [brainDump, setBrainDump] = useState('')
   const [interimTranscript, setInterimTranscript] = useState('')
   const [isListening, setIsListening] = useState(false)
@@ -209,6 +230,8 @@ function App() {
   const organizeTimerRef = useRef(null)
   const [deepFocusSeconds, setDeepFocusSeconds] = useState(45 * 60)
   const [deepFocusRunning, setDeepFocusRunning] = useState(false)
+  const [cumulativeDeepFocusSeconds, setCumulativeDeepFocusSeconds] = useState(0)
+  const [pomodoroCompletedWorkSessions, setPomodoroCompletedWorkSessions] = useState(0)
   const [ambientPlaying, setAmbientPlaying] = useState(false)
 
   useEffect(() => {
@@ -280,16 +303,17 @@ function App() {
     }
   }, [speechSupported])
   useEffect(() => {
-  let timer
+    let timer
 
-  if (deepFocusRunning && deepFocusSeconds > 0) {
-    timer = setInterval(() => {
-      setDeepFocusSeconds((prev) => prev - 1)
-    }, 1000)
-  }
+    if (deepFocusRunning && deepFocusSeconds > 0) {
+      timer = setInterval(() => {
+        setDeepFocusSeconds((prev) => prev - 1)
+        setCumulativeDeepFocusSeconds((t) => t + 1)
+      }, 1000)
+    }
 
-  return () => clearInterval(timer)
-}, [deepFocusRunning, deepFocusSeconds])
+    return () => clearInterval(timer)
+  }, [deepFocusRunning, deepFocusSeconds])
 
 const formatDeepFocusTime = (secs) => {
   const mins = Math.floor(secs / 60)
@@ -405,6 +429,23 @@ const formatDeepFocusTime = (secs) => {
     }, 480)
   }, [liveBrainDumpText])
 
+  const handlePomodoroWorkSessions = useCallback((n) => {
+    setPomodoroCompletedWorkSessions(n)
+  }, [])
+
+  const pomodoroFocusSeconds = pomodoroCompletedWorkSessions * POMODORO_WORK_SEC
+  const totalFocusSeconds = cumulativeDeepFocusSeconds + pomodoroFocusSeconds
+  const deepFocusTimeLabel = formatFocusDuration(totalFocusSeconds)
+  const tasksCompletedCount = productivityCards.length
+  const distractionBlocksCount = pomodoroCompletedWorkSessions
+  const weeklyConsistency = habitStreakSummary.weeklyConsistencyPercent ?? 0
+  const productivityScore = computeProductivityScore({
+    focusMinutes: totalFocusSeconds / 60,
+    tasksCount: tasksCompletedCount,
+    distractionSessions: distractionBlocksCount,
+    weeklyPct: weeklyConsistency,
+  })
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(139,92,246,0.22),_transparent_45%),radial-gradient(circle_at_bottom_right,_rgba(59,130,246,0.2),_transparent_45%)]" />
@@ -453,7 +494,8 @@ const formatDeepFocusTime = (secs) => {
               <h2 className="text-xl font-semibold sm:text-2xl">Your ADHD productivity cockpit</h2>
             </div>
             <div className="rounded-2xl bg-white/5 px-4 py-2 text-sm">
-              Productivity Score: <span className="font-semibold text-emerald-300">86</span>
+              Productivity Score:{' '}
+              <span className="font-semibold text-emerald-300">{productivityScore}</span>
             </div>
           </header>
 
@@ -697,7 +739,7 @@ const formatDeepFocusTime = (secs) => {
     <div className="space-y-4">
 
       <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-slate-900/65 p-5">
-      <PomodoroTimer />
+      <PomodoroTimer onCompletedWorkSessionsChange={handlePomodoroWorkSessions} />
       </div>
 
     </div>
@@ -761,7 +803,28 @@ const formatDeepFocusTime = (secs) => {
   </div>
 
 </section>
-<section className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4"> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Deep Focus Time</p> <p className="mt-2 text-2xl font-semibold">3h 45m</p> </div> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Tasks Completed</p> <p className="mt-2 text-2xl font-semibold">12</p> </div> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Distraction Blocks</p> <p className="mt-2 text-2xl font-semibold">9</p> </div> <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4"> <p className="text-xs uppercase tracking-wider text-slate-400">Weekly Consistency</p> <p className="mt-2 text-2xl font-semibold">92%</p> </div> </section>
+<section className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
+              <p className="text-xs uppercase tracking-wider text-slate-400">Deep Focus Time</p>
+              <p className="mt-2 text-2xl font-semibold">{deepFocusTimeLabel}</p>
+              <p className="mt-1 text-xs text-slate-500">Deep focus timer + completed Pomodoro work</p>
+            </div>
+            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
+              <p className="text-xs uppercase tracking-wider text-slate-400">Tasks Completed</p>
+              <p className="mt-2 text-2xl font-semibold">{tasksCompletedCount}</p>
+              <p className="mt-1 text-xs text-slate-500">Microtasks from your last organize pass</p>
+            </div>
+            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
+              <p className="text-xs uppercase tracking-wider text-slate-400">Distraction Blocks</p>
+              <p className="mt-2 text-2xl font-semibold">{distractionBlocksCount}</p>
+              <p className="mt-1 text-xs text-slate-500">Completed Pomodoro focus rounds</p>
+            </div>
+            <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-4">
+              <p className="text-xs uppercase tracking-wider text-slate-400">Weekly Consistency</p>
+              <p className="mt-2 text-2xl font-semibold">{weeklyConsistency}%</p>
+              <p className="mt-1 text-xs text-slate-500">Habit check-ins over the last 7 days</p>
+            </div>
+          </section>
 
           <section className="mt-4 grid gap-4 lg:grid-cols-2">
             <div

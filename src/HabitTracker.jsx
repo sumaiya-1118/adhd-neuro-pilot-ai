@@ -79,14 +79,32 @@ function saveHabits(habits) {
   }
 }
 
+function computeWeeklyConsistencyPercent(habits, today = todayKey()) {
+  if (!habits.length) return 0
+  const keys = lastNDayKeys(7, today)
+  let hits = 0
+  for (const k of keys) {
+    for (const h of habits) {
+      if (h.days.includes(k)) hits += 1
+    }
+  }
+  const denom = habits.length * 7
+  return denom === 0 ? 0 : Math.round((hits / denom) * 100)
+}
+
 function computeHabitStreakSummary(habits, today = todayKey()) {
   if (!habits.length) {
-    return { maxStreak: 0, completedToday: 0, total: 0 }
+    return { maxStreak: 0, completedToday: 0, total: 0, weeklyConsistencyPercent: 0 }
   }
   const streaks = habits.map((h) => currentStreak(h.days, today))
   const maxStreak = Math.max(...streaks)
   const completedToday = habits.filter((h) => h.days.includes(today)).length
-  return { maxStreak, completedToday, total: habits.length }
+  return {
+    maxStreak,
+    completedToday,
+    total: habits.length,
+    weeklyConsistencyPercent: computeWeeklyConsistencyPercent(habits, today),
+  }
 }
 
 export function HabitTracker({ onStreakSummary }) {
