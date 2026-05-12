@@ -1,7 +1,6 @@
-import { useEffect, useState, useCallback } from 'react'
-import { Timer, Brain, Mic, Bell, NotebookPen } from 'lucide-react'
+import { useEffect, useState, useCallback, useId, useRef } from 'react'
 
-const WORK_SEC = 25 * 60
+const DEFAULT_WORK_SEC = 25 * 60
 const SHORT_BREAK_SEC = 5 * 60
 const LONG_BREAK_SEC = 15 * 60
 
@@ -11,30 +10,80 @@ function formatMmSs(totalSeconds) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-export function PomodoroTimer() {
+function formatClockTime(d) {
+  return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+}
+
+/**
+ * @param {object} props
+ * @param {string} [props.focusTaskLabel] — shown under the timer during work phase
+ * @param {{ id: number; workSeconds: number; label?: string } | null} [props.externalSession] — when `id` changes, jump to work phase with that length and start
+ * @param {(info: { workSeconds: number; label?: string }) => void} [props.onExternalSessionApplied]
+ * @param {() => void} [props.onWorkPhaseComplete]
+ */
+export function PomodoroTimer({
+  focusTaskLabel = '',
+  externalSession = null,
+  onExternalSessionApplied,
+  onWorkPhaseComplete,
+}) {
+  const ringId = useId().replace(/:/g, '')
+  const appliedExternalId = useRef(null)
+  const secondsRef = useRef(0)
+  const [workLabel, setWorkLabel] = useState('')
   const [phase, setPhase] = useState('work')
-  const [secondsLeft, setSecondsLeft] = useState(WORK_SEC)
+  const [workDurationSec, setWorkDurationSec] = useState(DEFAULT_WORK_SEC)
+  const [secondsLeft, setSecondsLeft] = useState(DEFAULT_WORK_SEC)
   const [isRunning, setIsRunning] = useState(false)
   const [completedWorkSessions, setCompletedWorkSessions] = useState(0)
+  const [pomodoroEndPreview, setPomodoroEndPreview] = useState(null)
 
-  const durationForPhase = useCallback((p) => {
-    if (p === 'work') return WORK_SEC
-    if (p === 'shortBreak') return SHORT_BREAK_SEC
-    return LONG_BREAK_SEC
-  }, [])
+  secondsRef.current = secondsLeft
+
+  const durationForPhase = useCallback(
+    (p) => {
+      if (p === 'work') return workDurationSec
+      if (p === 'shortBreak') return SHORT_BREAK_SEC
+      return LONG_BREAK_SEC
+    },
+    [workDurationSec],
+  )
 
   useEffect(() => {
-    if (!isRunning) return
+    if (!externalSession) return
+    if (appliedExternalId.current === externalSession.id) return
+    appliedExternalId.current = externalSession.id
+    const sec = Math.max(60, Math.min(120 * 60, Math.floor(externalSession.workSeconds || DEFAULT_WORK_SEC)))
+    setWorkDurationSec(sec)
+    setWorkLabel((externalSession.label || focusTaskLabel || '').trim())
+    setPhase('work')
+    setSecondsLeft(sec)
+    setIsRunning(true)
+    onExternalSessionApplied?.()
+  }, [externalSession, onExternalSessionApplied, focusTaskLabel])
+
+  useEffect(() => {
+    if (!isRunning) {
+      setPomodoroEndPreview(null)
+      return
+    }
+    const tickPreview = () => {
+      setPomodoroEndPreview(new Date(Date.now() + secondsRef.current * 1000))
+    }
+    tickPreview()
     const id = window.setInterval(() => {
+      tickPreview()
       setSecondsLeft((s) => (s <= 1 ? 0 : s - 1))
     }, 1000)
     return () => window.clearInterval(id)
   }, [isRunning])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- advance Pomodoro phase when interval drives secondsLeft to 0
   useEffect(() => {
     if (secondsLeft !== 0 || !isRunning) return
 
     if (phase === 'work') {
+      onWorkPhaseComplete?.()
       setCompletedWorkSessions((c) => {
         const next = c + 1
         if (next % 4 === 0) {
@@ -48,9 +97,9 @@ export function PomodoroTimer() {
       })
     } else {
       setPhase('work')
-      setSecondsLeft(WORK_SEC)
+      setSecondsLeft(workDurationSec)
     }
-  }, [secondsLeft, isRunning, phase])
+  }, [secondsLeft, isRunning, phase, workDurationSec, onWorkPhaseComplete])
 
   const resetRound = useCallback(() => {
     setSecondsLeft(durationForPhase(phase))
@@ -59,6 +108,7 @@ export function PomodoroTimer() {
 
   const skipPhase = useCallback(() => {
     if (phase === 'work') {
+      onWorkPhaseComplete?.()
       setCompletedWorkSessions((c) => {
         const next = c + 1
         if (next % 4 === 0) {
@@ -72,16 +122,18 @@ export function PomodoroTimer() {
       })
     } else {
       setPhase('work')
-      setSecondsLeft(WORK_SEC)
+      setSecondsLeft(workDurationSec)
     }
     setIsRunning(false)
-  }, [phase])
+  }, [phase, workDurationSec, onWorkPhaseComplete])
 
   const fullReset = useCallback(() => {
     setPhase('work')
-    setSecondsLeft(WORK_SEC)
+    setWorkDurationSec(DEFAULT_WORK_SEC)
+    setSecondsLeft(DEFAULT_WORK_SEC)
     setIsRunning(false)
     setCompletedWorkSessions(0)
+    setWorkLabel('')
   }, [])
 
   const total = durationForPhase(phase)
@@ -105,18 +157,26 @@ export function PomodoroTimer() {
         ? 'bg-sky-500/20 text-sky-200 border-sky-400/30'
         : 'bg-amber-500/20 text-amber-200 border-amber-400/30'
 
+  const showEndHint = isRunning && secondsLeft > 0 && pomodoroEndPreview
+  const displayLabel = phase === 'work' ? (workLabel || focusTaskLabel || '').trim() : ''
+
   return (
-    
     <div className="rounded-3xl border border-white/10 bg-slate-900/65 p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset]">
-      <p className="text-sm font-semibold uppercase tracking-wide text-violet-300">
-         🍅POMODORO
-      </p>
+      <p className="text-sm font-semibold uppercase tracking-wide text-violet-300">🍅POMODORO</p>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="mt-1 text-xs text-slate-500">25 / 5 / 15 — long break every 4 focus rounds</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {workDurationSec / 60} / 5 / 15 min — long break every 4 focus rounds
+          </p>
         </div>
         <span className={`rounded-xl border px-2.5 py-1 text-xs font-medium ${phaseBadgeClass}`}>{phaseLabel}</span>
       </div>
+
+      {displayLabel ? (
+        <p className="mt-3 line-clamp-2 text-center text-sm text-slate-200" title={displayLabel}>
+          {displayLabel}
+        </p>
+      ) : null}
 
       <div className="mt-5 flex flex-col items-center">
         <div className="relative flex h-36 w-36 items-center justify-center">
@@ -134,7 +194,7 @@ export function PomodoroTimer() {
               cy="60"
               r="52"
               fill="none"
-              stroke="url(#pomodoroRing)"
+              stroke={`url(#pomodoroRing-${ringId})`}
               strokeWidth="8"
               strokeLinecap="round"
               strokeDasharray={circumference}
@@ -142,7 +202,7 @@ export function PomodoroTimer() {
               className="transition-[stroke-dashoffset] duration-1000 ease-linear"
             />
             <defs>
-              <linearGradient id="pomodoroRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={`pomodoroRing-${ringId}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="rgb(139, 92, 246)" />
                 <stop offset="100%" stopColor="rgb(59, 130, 246)" />
               </linearGradient>
@@ -157,6 +217,11 @@ export function PomodoroTimer() {
             </p>
           </div>
         </div>
+        {showEndHint ? (
+          <p className="mt-2 text-xs text-slate-400">
+            Ends around <span className="font-medium text-slate-200">{formatClockTime(pomodoroEndPreview)}</span>
+          </p>
+        ) : null}
         <p className="mt-4 max-w-[240px] text-center text-xs leading-relaxed text-slate-400">{phaseHint}</p>
       </div>
 
